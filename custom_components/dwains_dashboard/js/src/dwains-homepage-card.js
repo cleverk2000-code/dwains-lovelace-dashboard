@@ -273,6 +273,7 @@ function getDwainsHass() {
 
 	    disconnectedCallback(){
 	      super.disconnectedCallback();
+          this._destroyRoomSortables();
 	      this._subscriptions.disconnect();
 	      this._timers.disconnect();
 	      this._startedHass = undefined;
@@ -307,6 +308,7 @@ function getDwainsHass() {
 	    updated(){
 	      this._scheduleIconRepoke();
 	      this._layoutMasonry();
+          this._syncRoomSortables();
 	    }
 
 	    _repokeIcons(){
@@ -1477,42 +1479,112 @@ function getDwainsHass() {
       }
     }
 
-    _initAreaViewSortables(){
-      this._sortable = [];
-      const sortableElements = this.shadowRoot.querySelectorAll('.area-view-entity-sortable');
-      const cardHass = this._hass;
-      for(let i=0; i<sortableElements.length; i++){
-        const sortType = (this.areaViewDisplayGrouped ? 'grouped_sort_order' : 'sort_order');
-        this._sortable[i] = new Sortable(sortableElements[i], {
-            forceFallback: true,
-            animation: 150,
-            dataIdAttr: "data-entity",
-            handle: '.sortable-move',
-            onEnd: function(event){
-              cardHass.callWS({
-                  type: 'dwains_dashboard/sort_entity',
-                  sortData: JSON.stringify(this.toArray()),
-                  sortType: sortType
-                }).then(
-                    (resp) => {
-                        console.log(resp);
-                    },
-                    (err) => {
-                        console.error('Message failed!', err);
-                    }
-                );
-            }
-        });
+
+    _roomCardKey(card) {
+      return card.filename ? "card:" + card.filename : "entity:" + card.entity;
+    }
+
+    _roomCardOrder(areaId) {
+      const order = this.configuration?.areas?.[areaId]?.room_card_order;
+      return Array.isArray(order) ? order : [];
+    }
+
+    _mixedAreaCards(data) {
+      const entities = [...this._filterUnavailableCards(data.cards)];
+      const grouped = this.areaViewDisplayGrouped;
+      const domainRank = domain => Number(this.configuration?.devices?.[domain]?.sort_order || 99);
+      entities.sort((a,b) => grouped
+        ? domainRank(a.domain) - domainRank(b.domain) || a.domain.localeCompare(b.domain) || a.grouped_sort_order - b.grouped_sort_order
+        : a.sort_order - b.sort_order);
+      const defaults = [...data.customCardsTop, ...entities, ...data.customCardsBottom];
+      const order = this._roomCardOrder(data.area.area_id);
+      if (!order.length) return defaults;
+      const rank = new Map(order.map((key,index) => [key,index]));
+      return defaults.sort((a,b) => (rank.get(this._roomCardKey(a)) ?? Infinity) - (rank.get(this._roomCardKey(b)) ?? Infinity) || 0);
+    }
+
+    async _saveRoomCardOrder(areaId, order) {
+      if (this._roomSortSaving) return;
+      this._roomSortSaving = true;
+      this._roomSortables?.forEach(sort => sort.option("disabled", true));
+      try {
+        await this._hass.callWS({type:"dwains_dashboard/sort_room_cards",area_id:areaId,order});
+        // Keep the local view responsive without mutating the shared snapshot.
+        const areas = this.configuration.areas || {};
+        this.configuration = {...this.configuration, areas:{...areas,[areaId]:{...areas[areaId],room_card_order:order}}};
+        this.requestUpdate();
+      } catch (error) {
+        console.error("Room card order save failed", error);
+        window.alert("카드 순서를 저장하지 못했습니다. 다시 시도해 주세요.");
+      } finally {
+        this._roomSortSaving = false;
+        this._roomSortables?.forEach(sort => sort.option("disabled", false));
       }
     }
 
-    _requestAreaViewSortableRebuild(){
-      this._destroySortables();
-      this.updateComplete.then(() => {
-        if(this.areaViewEditMode){
-          this._initAreaViewSortables();
-        }
+    _destroyRoomSortables() {
+      this._roomSortables?.forEach(sort => sort.destroy());
+      this._roomSortables = undefined;
+      this._roomSortGrids = undefined;
+    }
+
+    _syncRoomSortables() {
+      const grids = this.areaViewEditMode && this.isConnected
+        ? Array.from(this.shadowRoot.querySelectorAll(".dd-room-card-sortable")) : [];
+      if (this._roomSortGrids?.length === grids.length &&
+          grids.every((grid,index) => grid === this._roomSortGrids[index])) return;
+      this._destroyRoomSortables();
+      if (!grids.length) return;
+      this._roomSortGrids = grids;
+      this._roomSortables = grids.map(grid => {
+        let previous, originalNext;
+        const owner = this;
+        return new Sortable(grid, {
+          forceFallback:true, animation:150, dataIdAttr:"data-room-card-id",
+          handle:".sortable-move", draggable:":scope > [data-room-card-id]",
+          disabled:!!this._roomSortSaving,
+          onChoose(event) {
+            previous = this.toArray();
+            originalNext = event.item.nextSibling;
+          },
+          onEnd(event) {
+            const order = this.toArray();
+            // Restore the element to its Lit marker before a state-driven render.
+            if (event.item.parentNode === grid && (!originalNext || originalNext.parentNode === grid)) {
+              grid.insertBefore(event.item, originalNext || null);
+            }
+            if (previous && JSON.stringify(previous) !== JSON.stringify(order)) {
+              void owner._saveRoomCardOrder(grid.dataset.roomArea, order);
+            }
+          }
+        });
       });
+    }
+
+    _requestAreaViewSortableRebuild() {
+      this.updateComplete.then(() => this._syncRoomSortables());
+    }
+
+    _renderMixedAreaCards(data) {
+      return html`
+        <div class="grid grid-cols-2 lg-grid-cols-3 xl-grid-cols-4 gap-4 my-4 area-view-entity-sortable dd-room-card-sortable ${this.areaViewEditMode ? "" : "dd-masonry"}"
+             style="grid-auto-flow:row" data-room-area="${data.area.area_id}">
+          ${this._mixedAreaCards(data).map(card => card.filename
+            ? this._renderAreaViewCustomCard(card) : this._renderAreaViewCard(card))}
+        </div>
+      `;
+    }
+
+    _renderRoomCardLayout(data) {
+      if (this.areaViewEditMode || this._roomCardOrder(data.area.area_id).length) {
+        return this._renderMixedAreaCards(data);
+      }
+      return html`${this._renderAreaViewCustomCards(data,"top")}${this._renderAreaViewCards(data)}${this._renderAreaViewCustomCards(data,"bottom")}`;
+    }
+
+    _renderRoomOrderReset(data) {
+      if (!this.areaViewEditMode || !this._roomCardOrder(data.area.area_id).length) return "";
+      return html`<ha-button @click=${() => this._saveRoomCardOrder(data.area.area_id, [])}>기본 카드 배치로 복귀</ha-button>`;
     }
 
     _handleAreaViewEditModeClicked(ev){
@@ -1524,7 +1596,7 @@ function getDwainsHass() {
       if(value){
         this._requestAreaViewSortableRebuild();
       } else {
-        this._destroySortables();
+        this._destroyRoomSortables();
       }
     }
 
@@ -2019,13 +2091,14 @@ function getDwainsHass() {
     }
 	    _renderAreaViewCustomCard(data){
 	      return html`
-	      <div class="col-span-${data.colSpan} row-span-${data.rowSpan} lg-col-span-${data.colSpanLg} lg-row-span-${data.rowSpanLg} xl-col-span-${data.colSpanXl} xl-row-span-${data.rowSpanXl} relative">
+	      <div data-room-card-id="${this._roomCardKey(data)}" class="col-span-${data.colSpan} row-span-${data.rowSpan} lg-col-span-${data.colSpanLg} lg-row-span-${data.rowSpanLg} xl-col-span-${data.colSpanXl} xl-row-span-${data.rowSpanXl} relative">
 	        <div>
 	          <dd-lazy-card .card=${data.card} .cardFactory=${data.cardFactory} .hass=${this._hass}></dd-lazy-card>
 	        </div>
         ${this.areaViewEditMode ? html`
         <ha-card>
-          <div class="card-actions">
+          <div class="card-actions-multiple">
+            <div class="sortable-move" role="button" aria-label="카드 이동"><ha-icon .icon=${"mdi:cursor-move"}></ha-icon></div>
             <ha-button
               @click=${this._handleCustomCardEditClick}
               .area_id=${data.area_id}
@@ -2141,6 +2214,7 @@ function getDwainsHass() {
     _renderAreaViewCard(data){
       return html`
 	      <div
+            data-room-card-id="${this._roomCardKey(data)}"
 	        data-entity='${data.entity}'
 	        class="col-span-${data.colSpan} row-span-${data.rowSpan} lg-col-span-${data.colSpanLg} lg-row-span-${data.rowSpanLg} xl-col-span-${data.colSpanXl} xl-row-span-${data.rowSpanXl} relative"
 	      >
@@ -2451,11 +2525,8 @@ function getDwainsHass() {
               </span>
             </button>` : "" }
 
-            ${this._renderAreaViewCustomCards(data, "top")}
-
-            ${this._renderAreaViewCards(data)}
-
-            ${this._renderAreaViewCustomCards(data, "bottom")}
+            ${this._renderRoomOrderReset(data)}
+            ${this._renderRoomCardLayout(data)}
 
             ${this.areaViewEditMode ? html `
               ${data.entitiesNoState.length ? html`

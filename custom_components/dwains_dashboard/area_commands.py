@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import OrderedDict
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry
 
 from .configuration_runtime import serialize_configuration_mutation
 from .yaml_files import dump_yaml_file, load_yaml_file_or_default
@@ -213,3 +215,66 @@ async def ws_handle_sort_area_button(
     connection.send_result(
         msg["id"], {"succesfull": "Area buttons sorted succesfully"}
     )
+
+
+def _valid_room_card_order(order):
+    """Namespaced IDs prevent collisions between entity and custom cards."""
+    return (
+        isinstance(order, list)
+        and len(order) <= 5000
+        and all(
+            isinstance(key, str)
+            and len(key) <= 300
+            and (
+                re.fullmatch(r"entity:[a-z0-9_]+\\.[a-z0-9_]+", key)
+                or re.fullmatch(r"card:[^/\\\\\\x00]+\\.yaml", key)
+            )
+            for key in order
+        )
+        and len(set(order)) == len(order)
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "dwains_dashboard/sort_room_cards",
+        vol.Required("area_id"): str,
+        vol.Required("order"): [str],
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+@serialize_configuration_mutation
+async def ws_handle_sort_room_cards(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """Persist one area's mixed card order; an empty order restores defaults."""
+    area_id, order = msg["area_id"], msg["order"]
+    if area_registry.async_get(hass).async_get_area(area_id) is None:
+        connection.send_error(msg["id"], "invalid_area", "Unknown area")
+        return
+    if not _valid_room_card_order(order):
+        connection.send_error(msg["id"], "invalid_order", "Invalid or duplicate card IDs")
+        return
+    path = hass.config.path(AREAS_PATH)
+    areas = await hass.async_add_executor_job(load_yaml_file_or_default, path, {}, True)
+    if areas is None:
+        areas = {}
+    if not isinstance(areas, dict):
+        connection.send_error(msg["id"], "invalid_config", "Invalid areas configuration")
+        return
+    current = areas.setdefault(area_id, {})
+    if not isinstance(current, dict):
+        connection.send_error(msg["id"], "invalid_config", "Invalid area configuration")
+        return
+    if order:
+        current["room_card_order"] = order
+    else:
+        current.pop("room_card_order", None)
+    await hass.async_add_executor_job(dump_yaml_file, path, areas)
+    saved = await hass.async_add_executor_job(load_yaml_file_or_default, path, {})
+    if saved.get(area_id, {}).get("room_card_order", []) != order:
+        connection.send_error(msg["id"], "write_failed", "Room order verification failed")
+        return
+    connection.send_result(msg["id"], {"order": order})
+    hass.bus.async_fire("dwains_dashboard_homepage_card_reload")

@@ -90,5 +90,32 @@ for (const [label, content] of [['source', src('dwains-homepage-card.js')], ['bu
     console.log('OK  AQI behavior '+label);
   } catch(e) { console.error('FAIL AQI behavior '+label+': '+e.message); errors++; }
 }
+
+for (const [label, content] of [['source',src('dwains-homepage-card.js')], ['bundle',bundle]]) {
+  try {
+    const assert = require('node:assert/strict');
+    const start = content.indexOf('_roomCardKey(card) {');
+    const end = content.indexOf('async _saveRoomCardOrder',start);
+    if (start < 0 || end < 0) throw Error('mixed order methods missing');
+    const methods = content.slice(start,end).trim().replace(/\n\s*_roomCardOrder/ , ', _roomCardOrder').replace(/\n\s*_mixedAreaCards/, ', _mixedAreaCards');
+    const obj = vm.runInNewContext('({' + methods + '})');
+    obj._filterUnavailableCards = cards => cards;
+    obj.configuration={areas:{room:{}},devices:{}};
+    const data={area:{area_id:'room'},customCardsTop:[{filename:'top.yaml'}],cards:[{entity:'light.a',domain:'light',sort_order:2},{entity:'fan.b',domain:'fan',sort_order:1}],customCardsBottom:[{filename:'bottom.yaml'}]};
+    const keys = () => Array.from(obj._mixedAreaCards(data), c=>obj._roomCardKey(c));
+    assert.deepEqual(keys(),['card:top.yaml','entity:fan.b','entity:light.a','card:bottom.yaml']);
+    obj.configuration.areas.room.room_card_order=['card:bottom.yaml','entity:light.a','card:top.yaml','entity:fan.b'];
+    assert.deepEqual(keys(),obj.configuration.areas.room.room_card_order);
+    data.cards.push({entity:'sensor.new',domain:'sensor',sort_order:3});
+    assert.equal(keys().at(-1),'entity:sensor.new');
+    data.cards=data.cards.filter(c=>c.entity!=='light.a');
+    assert.deepEqual(keys(),['card:bottom.yaml','card:top.yaml','entity:fan.b','entity:sensor.new']);
+    assert.match(content,/data-room-card-id/);
+    assert.match(content,/dwains_dashboard\/sort_room_cards/);
+    assert.match(content,/카드 이동/);
+    console.log('OK  mixed room card order '+label);
+  } catch(e) { console.error('FAIL mixed room card order '+label+': '+e.message); errors++; }
+}
+
 if (errors) { console.error(errors + ' failed checks'); process.exitCode = 1; }
 else console.log('All ' + (tests.length + 2) + ' static checks passed. Verify in Home Assistant.');

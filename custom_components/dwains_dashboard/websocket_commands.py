@@ -7,6 +7,7 @@ from .area_commands import (
     ws_handle_edit_area_button,
     ws_handle_edit_homepage_header,
     ws_handle_sort_area_button,
+    ws_handle_sort_room_cards,
 )
 from .blueprint_commands import (
     websocket_get_blueprints,
@@ -87,6 +88,7 @@ DASHBOARD_WEBSOCKET_COMMANDS = (
     ws_handle_remove_more_page,
     ws_handle_add_more_page_to_navbar,
     ws_handle_sort_area_button,
+    ws_handle_sort_room_cards,
     ws_handle_sort_device_button,
     ws_handle_sort_entity,
     ws_handle_sort_more_page,
