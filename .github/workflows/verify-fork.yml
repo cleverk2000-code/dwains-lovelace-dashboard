@@ -18,3 +18,5 @@ jobs:
         with:
           node-version: "20"
       - run: node scripts/fork-check.cjs verify
+      - run: python3 scripts/test-room-order.py
+      - run: python3 -m compileall -q custom_components/dwains_dashboard

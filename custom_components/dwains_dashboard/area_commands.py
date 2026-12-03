@@ -226,8 +226,8 @@ def _valid_room_card_order(order):
             isinstance(key, str)
             and len(key) <= 300
             and (
-                re.fullmatch(r"entity:[a-z0-9_]+\\.[a-z0-9_]+", key)
-                or re.fullmatch(r"card:[^/\\\\\\x00]+\\.yaml", key)
+                re.fullmatch(r"entity:[a-z0-9_]+\.[a-z0-9_]+", key)
+                or re.fullmatch(r"card:[^/\\\x00]+\.yaml", key)
             )
             for key in order
         )

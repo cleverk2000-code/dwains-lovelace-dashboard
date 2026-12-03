@@ -4456,7 +4456,7 @@ _entitiesByDomain(e){return f(e,{states:this._hass.states,excludedEntities:this.
         const owner = this;
         return new c.A(grid, {
           forceFallback:true, animation:150, dataIdAttr:"data-room-card-id",
-          handle:".sortable-move", draggable:":scope > [data-room-card-id]",
+          handle:".sortable-move", draggable:"[data-room-card-id]",
           disabled:!!this._roomSortSaving,
           onChoose(event) {
             previous = this.toArray();
