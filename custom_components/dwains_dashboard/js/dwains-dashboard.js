@@ -6034,9 +6034,9 @@ _handleAreaViewEditModeClicked(e){D(e),e.stopPropagation();const t=e.currentTarg
           </span>
         </div>
       </div>
-      `}_renderAwayStatusCard(){return"on"===this._hass?.states?.["input_boolean.away_active"]?.state?a.qy`
+      `}_renderAwayStatusCard(){return("on"===this._hass?.states?.["input_boolean.away_active"]?.state||"on"===this._hass?.states?.["input_boolean.away_light_only"]?.state)?a.qy`
             <div class="dd-header-tab away-status-tab">
-                <div class="text-center cursor-pointer" .entity=${"input_boolean.away_active"} @click=${this._handleMoreInfo}>
+                <div class="text-center cursor-pointer" .entity=${"on"===this._hass?.states?.["input_boolean.away_active"]?.state?"input_boolean.away_active":"input_boolean.away_light_only"} @click=${this._handleMoreInfo}>
                     <div class="rounded-full flex items-center justify-center m-auto round-badge" style="width: 50px; height: 50px;">
                         <div class="">
                             <ha-icon class="w-8 h-8 badge-icon" style="color: var(--warning-color, #e1a129);" icon="mdi:airplane-takeoff"></ha-icon>

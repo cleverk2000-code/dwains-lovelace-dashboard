@@ -530,10 +530,11 @@ class DwainsHouseInformationCard extends LitElement {
 
     /** Show the Home Assistant away-mode state without modifying the helper. */
     _renderAwayStatusCard() {
-        if (this._hass?.states?.['input_boolean.away_active']?.state !== 'on') return html``;
+        if (this._hass?.states?.['input_boolean.away_active']?.state !== 'on' && this._hass?.states?.['input_boolean.away_light_only']?.state !== 'on') return html``;
+        const awayEntity = this._hass?.states?.['input_boolean.away_active']?.state === 'on' ? 'input_boolean.away_active' : 'input_boolean.away_light_only';
         return html`
             <div class="dd-header-tab away-status-tab">
-                <div class="text-center cursor-pointer" .entity=${"input_boolean.away_active"} @click=${this._handleMoreInfo}>
+                <div class="text-center cursor-pointer" .entity=${awayEntity} @click=${this._handleMoreInfo}>
                     <div class="rounded-full flex items-center justify-center m-auto round-badge" style="width: 50px; height: 50px;">
                         <div class="">
                             <ha-icon class="w-8 h-8 badge-icon" style="color: var(--warning-color, #e1a129);" icon="mdi:airplane-takeoff"></ha-icon>
