@@ -1137,12 +1137,50 @@ function getDwainsHass() {
     }
 
 
+    async _toggleHaedamLights(turnOff) {
+      if (this._haedamLightToggleBusy) return;
+      this._haedamLightToggleBusy = true;
+      const ids = ["light.bestin_light_3_0", "light.bestin_light_3_1", "light.yeelink_bslamp1_7225_light"];
+      const desired = turnOff ? "off" : "on";
+      const service = turnOff ? "turn_off" : "turn_on";
+      const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+      try {
+        for (const id of ids) {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            if (this._hass.states[id]?.state === desired) break;
+            try {
+              await this._hass.callService("light", service, {}, {entity_id: id});
+            } catch (error) {
+              console.warn("Haedam light command failed", id, error);
+            }
+            await sleep(500);
+            for (let check = 0; check < 5 && this._hass.states[id]?.state !== desired; check++) {
+              await sleep(200);
+            }
+          }
+        }
+        const missing = ids.filter(id => this._hass.states[id]?.state !== desired);
+        if (missing.length) {
+          this.dispatchEvent(new CustomEvent("hass-notification", {
+            bubbles: true, composed: true,
+            detail: {message: "해담이방 조명 상태 미확인: " + missing.join(", ")}
+          }));
+        }
+      } finally {
+        this._haedamLightToggleBusy = false;
+      }
+    }
+
     _toggle(ev) {
       closeParentDropdown(ev);
       ev.preventDefault();
       ev.stopPropagation();
       if(ev.stopImmediatePropagation) ev.stopImmediatePropagation();
       const domain = ev.currentTarget.domain;
+      if (domain === "light" && ev.currentTarget.area_id === "agibang_2") {
+        void this._toggleHaedamLights(Boolean(ev.currentTarget.state));
+        return;
+      }
       if (TOGGLE_DOMAINS.includes(domain)) {
         this._hass.callService(
           domain,
