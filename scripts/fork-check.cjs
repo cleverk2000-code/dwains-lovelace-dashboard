@@ -140,5 +140,10 @@ for (const [label, content] of [['source',src('dwains-homepage-card.js')],['bund
     console.log('OK  laundry window badge '+label);
   } catch(e) { console.error('FAIL laundry window badge '+label+': '+e.message); errors++; }
 }
+for (const [label, content] of [['source',src('dwains-dashboard.js')],['bundle',bundle]]) {
+  if (!content.includes('pendingFrontendRevision') || !content.includes('window.location.reload()') || !content.includes('frontend_revision')) {
+    console.error('FAIL frontend revision event '+label); errors++;
+  } else console.log('OK  frontend revision event '+label);
+}
 if (errors) { console.error(errors + ' failed checks'); process.exitCode = 1; }
 else console.log('All ' + (tests.length + 2) + ' static checks passed. Verify in Home Assistant.');

@@ -41,9 +41,16 @@
   };
 
   const load = () => {
-    if (!isDwainsRoute() || runtimeState.routeBundleRequested) return;
+    if (!isDwainsRoute()) return;
+    if (runtimeState.pendingFrontendRevision && runtimeState.pendingFrontendRevision !== runtimeState.loadedFrontendRevision) {
+      window.location.reload();
+      return;
+    }
+    if (runtimeState.routeBundleRequested) return;
     runtimeState.routeBundleRequested = true;
-    import(bundleUrl()).catch((err) => {
+    const url = bundleUrl();
+    runtimeState.loadedFrontendRevision = new URL(url).searchParams.get("version");
+    import(url).catch((err) => {
       runtimeState.routeBundleRequested = false;
       console.error("Dwains Dashboard: failed to load route bundle", err);
     });

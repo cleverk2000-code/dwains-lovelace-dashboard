@@ -2,7 +2,7 @@ import logging
 
 from .load_plugins import (
     load_plugins,
-    register_frontend_plugins,
+    async_refresh_frontend_plugins,
     remove_frontend_plugins,
 )
 from .load_dashboard import load_dashboard, unload_dashboard
@@ -80,7 +80,7 @@ async def async_setup_entry(hass, config_entry):
     try:
         await process_yaml(hass, config_entry)
         register_reload_service(hass)
-        register_frontend_plugins(hass)
+        await async_refresh_frontend_plugins(hass)
         load_dashboard(hass, config_entry)
         notifications(hass, DOMAIN)
         await hass.config_entries.async_forward_entry_setups(config_entry, ["update"])

@@ -121,6 +121,8 @@ def register_reload_service(hass: HomeAssistant) -> None:
     async def handle_reload(call):
         _LOGGER.info("Reloading Dwains Dashboard configuration")
         await reload_configuration(hass)
+        from .load_plugins import async_refresh_frontend_plugins
+        await async_refresh_frontend_plugins(hass, notify=True)
 
     hass.services.async_register(DOMAIN, "reload", handle_reload)
     domain_data[_RELOAD_SERVICE_REGISTERED_KEY] = True

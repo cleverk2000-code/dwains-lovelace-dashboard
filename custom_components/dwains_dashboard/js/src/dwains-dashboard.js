@@ -28,6 +28,20 @@ function getDwainsHass() {
     return resolveHass();
 }
 
+function refreshDwainsFrontend(event) {
+    const revision = event?.data?.frontend_revision ?? event?.frontend_revision;
+    if (typeof revision !== "string" || !/^\d+\.\d+\.\d+-[0-9a-f]{16}$/.test(revision)) return false;
+    const runtime = window[Symbol.for("dwains-dashboard.runtime")];
+    if (!runtime || revision === runtime.loadedFrontendRevision || revision === runtime.pendingFrontendRevision) return false;
+    runtime.pendingFrontendRevision = revision;
+    const path = window.location.pathname;
+    if (path === "/dwains-dashboard" || path.startsWith("/dwains-dashboard/")) {
+        window.location.reload();
+        return true;
+    }
+    return false;
+}
+
 class DwainsDashboard {
     constructor() {
         this._subscriptions = new EventSubscriptionOwner();
@@ -86,7 +100,8 @@ class DwainsDashboard {
                     'dashboard-reload',
                     ha,
                     "dwains_dashboard_reload",
-                    () => {
+                    (event) => {
+                        if (refreshDwainsFrontend(event)) return;
                         websocketReadStore.invalidate(ha);
                         this.reload().catch((error) => {
                             console.error("Failed to process Dwains Dashboard reload", error);
