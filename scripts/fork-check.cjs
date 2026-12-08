@@ -136,7 +136,7 @@ for (const [label, content] of [['source',src('dwains-homepage-card.js')],['bund
       assert.equal(result.color, active ? 'var(--state-cover-window-' + state + '-color, var(--state-cover-' + state + '-color, var(--state-cover-active-color, #9575CD)))' : '#A3A7AD');
       assert.equal(obj._laundryWindowBadgeState({area_id:'jubang',name:'주방'}),null);
     }
-    assert.match(content,/room-window-badge/);
+    assert.match(content,/room-window-badge[\s\S]{0,600}transform: scale\(0\.83\); transform-origin: center;/);
     console.log('OK  laundry window badge '+label);
   } catch(e) { console.error('FAIL laundry window badge '+label+': '+e.message); errors++; }
 }

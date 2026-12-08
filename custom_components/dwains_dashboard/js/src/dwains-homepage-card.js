@@ -2096,7 +2096,7 @@ function getDwainsHass() {
               ${this._laundryWindowBadgeState(data.area) ? html`
                 <span class="info-badge room-window-badge inline-flex items-center px-1 py-0.5 rounded text-xs font-medium"
                   title=${this._laundryWindowBadgeState(data.area).title} aria-label=${this._laundryWindowBadgeState(data.area).title}>
-                  <ha-icon class="w-6 h-6" style=${'color: ' + this._laundryWindowBadgeState(data.area).color}
+                  <ha-icon class="w-6 h-6" style=${'color: ' + this._laundryWindowBadgeState(data.area).color + '; transform: scale(0.83); transform-origin: center;'}
                     .icon=${this._laundryWindowBadgeState(data.area).icon}></ha-icon>
                 </span><br>
               ` : ''}

@@ -4708,7 +4708,7 @@ _handleAreaViewEditModeClicked(e){D(e),e.stopPropagation();const t=e.currentTarg
               ${this._laundryWindowBadgeState(e.area) ? n.qy`
                 <span class="info-badge room-window-badge inline-flex items-center px-1 py-0.5 rounded text-xs font-medium"
                   title=${this._laundryWindowBadgeState(e.area).title} aria-label=${this._laundryWindowBadgeState(e.area).title}>
-                  <ha-icon class="w-6 h-6" style=${'color: ' + this._laundryWindowBadgeState(e.area).color}
+                  <ha-icon class="w-6 h-6" style=${'color: ' + this._laundryWindowBadgeState(e.area).color + '; transform: scale(0.83); transform-origin: center;'}
                     .icon=${this._laundryWindowBadgeState(e.area).icon}></ha-icon>
                 </span><br>
               ` : ''}
