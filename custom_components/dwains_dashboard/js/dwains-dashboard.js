@@ -4590,6 +4590,20 @@ _handleAreaViewEditModeClicked(e){D(e),e.stopPropagation();const t=e.currentTarg
         : value <= 300 ? '#a855f7' : '#a52a46';
     }
 
+    _laundryWindowBadgeState(area) {
+      if (area?.area_id !== 'setagsil' && area?.name?.trim() !== '세탁실') return null;
+      const entity = this._hass?.states?.['cover.setagsilcangmun_window'];
+      const state = entity?.state;
+      const active = state === 'open' || state === 'opening' || state === 'closing';
+      const icon = state === 'closed' ? 'mdi:window-closed-variant'
+        : active ? 'mdi:window-open-variant' : 'mdi:window-closed-variant';
+      const color = active
+        ? 'var(--state-cover-window-' + state + '-color, var(--state-cover-' + state + '-color, var(--state-cover-active-color, #9575CD)))'
+        : '#A3A7AD';
+      const title = ({open:'창문 열림',closed:'창문 닫힘',opening:'창문 열리는 중',closing:'창문 닫히는 중'})[state] || '창문 상태 확인 불가';
+      return {icon,color,title};
+    }
+
     _renderAreaButton(e){const t=this._entitiesByDomain(e.entities),i=[];d.Xt.forEach(e=>{e in t&&this._areaSensorDeviceClasses().forEach(a=>{if(t[e].some(e=>e.attributes.device_class===a)){const r=this._average(t,e,a);r&&i.push(r)}})}),i.push(...this._areaBinarySensorValues(e.area));const ddMotionIds=new Set([...(this.entitiesByAreaId?.get(e.area.area_id)||[]).map(entry=>entry.entity_id),...(e.entities||[])]),ddMotionEntities=[...ddMotionIds].map(id=>this._hass.states[id]).filter(entity=>entity?.entity_id?.startsWith("binary_sensor.")&&(["motion","occupancy","presence","moving"].includes(entity.attributes?.device_class)||/(motion|occupancy|presence|jaesil|dongche)/i.test(entity.entity_id))),ddIsHallway=e.area.name?.trim()==="복도"||e.area.area_id==="bogdo",ddHallMotion=this._hass.states["binary_sensor.bogdo_bogdomosyeonsenseo_motion"];ddIsHallway&&ddHallMotion&&!ddMotionEntities.some(entity=>entity.entity_id===ddHallMotion.entity_id)&&ddMotionEntities.push(ddHallMotion);const ddMotionActive=ddMotionEntities.some(entity=>entity.state==="on");const ddAqiValue = this._roomAqiValue(ddMotionIds);
       const ddAqiBadge = ddAqiValue === null ? '' : n.qy`
         <span class="info-badge room-aqi-badge inline-flex items-center px-1 py-0.5 rounded text-xs font-medium"
@@ -4691,6 +4705,13 @@ _handleAreaViewEditModeClicked(e){D(e),e.stopPropagation();const t=e.currentTarg
                         ${i}
                       </span><br>
                       `:"":void 0})}
+              ${this._laundryWindowBadgeState(e.area) ? n.qy`
+                <span class="info-badge room-window-badge inline-flex items-center px-1 py-0.5 rounded text-xs font-medium"
+                  title=${this._laundryWindowBadgeState(e.area).title} aria-label=${this._laundryWindowBadgeState(e.area).title}>
+                  <ha-icon class="w-6 h-6" style=${'color: ' + this._laundryWindowBadgeState(e.area).color}
+                    .icon=${this._laundryWindowBadgeState(e.area).icon}></ha-icon>
+                </span><br>
+              ` : ''}
               ${ddMotionEntities.length?n.qy`
                 <span class="info-badge room-motion-badge inline-flex items-center px-1 py-0.5 rounded text-xs font-medium"
                   title=${ddMotionActive?"모션 감지":"모션 미감지"}>

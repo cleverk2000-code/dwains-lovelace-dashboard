@@ -121,5 +121,24 @@ for (const [label, content] of [['source',src('dwains-homepage-card.js')], ['bun
   } catch(e) { console.error('FAIL mixed room card order '+label+': '+e.message); errors++; }
 }
 
+for (const [label, content] of [['source',src('dwains-homepage-card.js')],['bundle',bundle]]) {
+  try {
+    const assert = require('node:assert/strict');
+    const method = content.match(/_laundryWindowBadgeState\(area\) \{[\s\S]*?\n    \}/)?.[0];
+    assert.ok(method);
+    const obj = vm.runInNewContext('({' + method + '})');
+    const area = {area_id:'setagsil',name:'세탁실'};
+    for (const state of ['closed','open','opening','closing','unavailable','unknown']) {
+      obj._hass = {states:{'cover.setagsilcangmun_window':{state}}};
+      const result = obj._laundryWindowBadgeState(area);
+      const active = ['open','opening','closing'].includes(state);
+      assert.equal(result.icon, active ? 'mdi:window-open-variant' : 'mdi:window-closed-variant');
+      assert.equal(result.color, active ? 'var(--state-cover-window-' + state + '-color, var(--state-cover-' + state + '-color, var(--state-cover-active-color, #9575CD)))' : '#A3A7AD');
+      assert.equal(obj._laundryWindowBadgeState({area_id:'jubang',name:'주방'}),null);
+    }
+    assert.match(content,/room-window-badge/);
+    console.log('OK  laundry window badge '+label);
+  } catch(e) { console.error('FAIL laundry window badge '+label+': '+e.message); errors++; }
+}
 if (errors) { console.error(errors + ' failed checks'); process.exitCode = 1; }
 else console.log('All ' + (tests.length + 2) + ' static checks passed. Verify in Home Assistant.');

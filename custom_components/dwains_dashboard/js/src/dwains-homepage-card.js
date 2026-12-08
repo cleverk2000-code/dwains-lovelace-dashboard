@@ -1866,6 +1866,20 @@ function getDwainsHass() {
         : value <= 300 ? '#a855f7' : '#a52a46';
     }
 
+    _laundryWindowBadgeState(area) {
+      if (area?.area_id !== 'setagsil' && area?.name?.trim() !== '세탁실') return null;
+      const entity = this._hass?.states?.['cover.setagsilcangmun_window'];
+      const state = entity?.state;
+      const active = state === 'open' || state === 'opening' || state === 'closing';
+      const icon = state === 'closed' ? 'mdi:window-closed-variant'
+        : active ? 'mdi:window-open-variant' : 'mdi:window-closed-variant';
+      const color = active
+        ? 'var(--state-cover-window-' + state + '-color, var(--state-cover-' + state + '-color, var(--state-cover-active-color, #9575CD)))'
+        : '#A3A7AD';
+      const title = ({open:'창문 열림',closed:'창문 닫힘',opening:'창문 열리는 중',closing:'창문 닫히는 중'})[state] || '창문 상태 확인 불가';
+      return {icon,color,title};
+    }
+
     _renderAreaButton(data){
       const entitiesByDomain = this._entitiesByDomain(
         data.entities
@@ -2079,6 +2093,13 @@ function getDwainsHass() {
                     : "";
                 }
               })}
+              ${this._laundryWindowBadgeState(data.area) ? html`
+                <span class="info-badge room-window-badge inline-flex items-center px-1 py-0.5 rounded text-xs font-medium"
+                  title=${this._laundryWindowBadgeState(data.area).title} aria-label=${this._laundryWindowBadgeState(data.area).title}>
+                  <ha-icon class="w-6 h-6" style=${'color: ' + this._laundryWindowBadgeState(data.area).color}
+                    .icon=${this._laundryWindowBadgeState(data.area).icon}></ha-icon>
+                </span><br>
+              ` : ''}
               ${ddMotionEntities.length ? html`
                 <span class="info-badge room-motion-badge inline-flex items-center px-1 py-0.5 rounded text-xs font-medium"
                   title=${ddMotionActive ? '모션 감지' : '모션 미감지'}>
